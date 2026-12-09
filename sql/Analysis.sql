@@ -130,3 +130,85 @@ group by category, name, mrp, discountPercent,
          availableQuantity, discountedSellingPrice,
          weightInGms, outOfStock, quantity
 having count(*) > 1;
+
+# 3 Analysis
+
+# Q1. Find the top 10 best-value products based on the discount percentage.
+
+select distinct name,mrp,discountPercent,discountedSellingPrice
+from zepto_raw
+order by discountPercent desc
+limit 10;
+
+# Q2.What are the Products with High MRP but Out of Stock
+select distinct name, mrp
+from zepto_raw
+where outOfStock = 'TRUE' and mrp >300
+order by mrp desc;
+
+# Q3.Calculate Estimated Revenue for each category
+
+select category,sum(discountedSellingPrice * availableQuantity) as inventory_retail_value
+from zepto_raw
+group by category
+order by inventory_retail_value desc;
+
+# 04. Find all products where MRP is greater than ₹500 and discount is less than 10%.
+
+select distinct name,mrp,discountPercent 
+from zepto_raw
+where mrp > 500 and discountPercent < 10
+order by mrp desc, discountPercent desc;
+
+# Q5. Identify the top 5 categories offering the highest average discount percentage.
+
+select category,round(avg(discountPercent),2) as avg_discount
+from zepto_raw
+group by category
+order by avg_discount desc
+limit 5;
+
+# Q6. Find the price per gram for products above 100g and sort by best value.
+
+select distinct name,category, weightInGms,discountedSellingPrice,round(discountedSellingPrice/weightInGms,2) as price_per_gram
+from zepto_raw
+where weightInGms >= 100
+order by price_per_gram;
+
+# Q7.Group the products into categories like Low, Medium, Bulk.
+
+select distinct name,weightInGms,
+case when weightInGms <= 0 then 'Unknown'
+ when weightInGms < 1000 then 'Low'
+	when weightInGms < 5000 then 'Medium' 
+		else 'Bulk'
+        end as weight_category
+from zepto_raw;
+
+# Q8.What is the Total Inventory Weight Per Category
+
+select category,round(sum(weightInGms * availableQuantity)/1000.0,2) as total_weight_kg
+from zepto_raw
+group by category
+order by total_weight_kg desc;
+
+# Q9.What percent of products are out of stock?
+
+select outOfStock,count(*) as total_listings,
+round(count(*) * 100 / (select count(*) from zepto_raw), 2) as percentage
+from zepto_raw
+group by outOfStock;
+
+# Q10.Cross-Functional Category Performance & Risk Analysis
+select category,
+count(*) as total_listings,
+sum(availableQuantity) as total_stock,
+round(avg(discountPercent), 2) as avg_discount,
+round(avg(discountedSellingPrice), 2) as avg_price,
+round(avg(outOfStock = 'TRUE') * 100, 2) as stockout_rate,
+sum(discountPercent >= 20 and outOfStock = 'TRUE') as discounted_stockouts,
+round(sum(discountedSellingPrice * availableQuantity), 2) as inventory_retail_value
+from zepto_raw
+where outOfStock in ('TRUE', 'FALSE')
+group by category
+order by discounted_stockouts desc;
